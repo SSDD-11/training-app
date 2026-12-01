@@ -35,11 +35,10 @@ const $=s=>document.querySelector(s),m=$("#m"),esc=s=>String(s==null?"":s).repla
 let D,cat,Q=[],V={},steps=[],si=0,photos=[],pos=null,stream=null,face="environment",watching=false,busy=false,errs={},msg="";
 const PH=q=>q.type==="photo"||/^Photo Code/i.test(q.question);
 function build(){const all=D.questions.filter(q=>q.category===cat),secs=[];all.forEach(q=>{if(!secs.includes(q.section))secs.push(q.section)});
- const fq=all.find(q=>q.question.trim()==="Fleet Type"),bo=fq?fq.options.map(o=>o.toLowerCase()):[],fl=(V["Fleet Type"]||"").toLowerCase();
+ const ok=s=>{const x=(all.find(q=>q.section===s&&q.showIf)||{}).showIf;if(!x)return true;const i=x.indexOf("="),k=x.slice(0,i),vs=x.slice(i+1).split("|").map(t=>t.trim());return vs.includes(String(V[k]||"").trim())};
  Q=all.filter(q=>!PH(q));steps=[];
- secs.forEach(s=>{const sl=s.toLowerCase();if(bo.some(o=>sl.includes(o))&&!(fl&&sl.includes(fl)))return;
-  const raw=all.filter(q=>q.section===s);if(raw.some(q=>!PH(q)))steps.push({t:"s",n:s});if(raw.some(PH))steps.push({t:"p"})});
- steps=steps.filter((x,i)=>x.t!=="p"||!steps.slice(0,i).some(y=>y.t==="p"))}
+ secs.forEach(s=>{if(!ok(s))return;const raw=all.filter(q=>q.section===s);if(raw.some(q=>!PH(q)))steps.push({t:"s",n:s});if(raw.some(PH))steps.push({t:"p"})});
+ steps=steps.filter((x,i)=>x.t!=="p"||!steps.slice(0,i).some(y=>y.t==="p"));if(si>=steps.length)si=Math.max(0,steps.length-1)}
 const qsOf=n=>Q.filter(q=>q.section===n);
 function opts(q){const k=q.question.trim();if(k==="Trainer Name")return D.trainers.map(t=>t.name);if(k==="Circle")return[...new Set(D.zones.map(z=>z.circle))];
  if(k==="Zone")return D.zones.filter(z=>!V.Circle||z.circle===V.Circle).map(z=>z.zone);return q.options}
@@ -49,7 +48,7 @@ function field(q){const k=q.question,v=V[k]==null?"":V[k],c=errs[k]?" err":"",sp
  else if(!sp&&q.type==="choice"&&o.length<=3)h=`<div class="seg">${o.map(x=>`<button class="${v===x?"on":""}${c}" data-k="${esc(k)}" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
  else if(sp||q.type==="choice"||q.type==="dropdown")h=`<select class="${c}" ${a}><option value="">Select</option>${o.map(x=>`<option ${v===x?"selected":""}>${esc(x)}</option>`).join("")}</select>`;
  else if(q.type==="paragraph")h=`<textarea class="${c}" ${a}>${esc(v)}</textarea>`;
- else h=`<input class="${c}" ${a} type="${q.type==="date"?"date":q.type==="time"?"time":/(Target|Achievement)$|^How many/.test(k.trim())?"number":"text"}" value="${esc(v)}">`;
+ else h=`<input class="${c}" ${k.trim()==="Mail Id"?"readonly":""} ${a} type="${q.type==="date"?"date":q.type==="time"?"time":q.type==="number"||/(Target|Achievement)$|^How many/.test(k.trim())?"number":"text"}" value="${esc(v)}">`;
  return`<div class="f">${L}${h}</div>`}
 function render(){const st=steps[si];$("#ht").textContent=cat||"Training App";
  $("#bar").classList.toggle("hide",!cat);$("#bar").innerHTML=steps.map((_,i)=>`<i class="${i<=si?"on":""}"></i>`).join("");
@@ -59,13 +58,13 @@ function render(){const st=steps[si];$("#ht").textContent=cat||"Training App";
  else h+=`<div class="card"><h2>Photos</h2><div class="chips"><div class="chip" id="cc"><b></b>Camera</div><div class="chip" id="cl"><b></b><span id="lt">Location</span></div></div><div class="vf"><video id="v" playsinline muted autoplay></video><button class="sw" id="sw">Camera badlein</button><p id="vm">Camera aur Location Allow karein.</p></div><button class="snap" id="sn" disabled>Photo click karein</button><div id="pc" style="margin:10px 0;font-weight:600"></div><div class="th" id="th"></div></div>`;
  m.innerHTML=h;$("#nav").classList.remove("hide");$("#bk").textContent=si?"Back":"Home";$("#nx").textContent=si===steps.length-1?"Submit":"Next";
  if(st.t==="p"){cam();thumbs()}else stopCam()}
-m.addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;V[k]=e.target.value;delete errs[k];
- if(k.trim()==="Trainer Name"){const t=D.trainers.find(x=>x.name===V[k])||{};Q.forEach(q=>{if(q.question.trim()==="OLMs ID")V[q.question]=t.olm||"";if(q.question.trim()==="Mail Id")V[q.question]=t.mail||""});render()}
+m.addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;V[k]=e.target.value;delete errs[k];const n0=steps.length;build();if(steps.length!==n0)render();
+ if(k.trim()==="Trainer Name"){const t=D.trainers.find(x=>x.name===V[k])||{};Q.forEach(q=>{const n=q.question.trim();if(n==="OLMs ID")V[q.question]=t.olm||"";if(n==="Mail Id")V[q.question]=t.mail||"";if(n==="Circle")V[q.question]=t.circle||"";if(n==="Zone")V[q.question]=t.zone||""});render()}
  if(k.trim()==="Circle"){Q.forEach(q=>{if(q.question.trim()==="Zone")V[q.question]=""});render()}});
 m.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){cat=g.dataset.go;V={};photos=[];si=0;build();render();return}
  const b=e.target.closest("button[data-k]");if(!b)return;const k=b.dataset.k;
  if(b.dataset.c){const a=V[k]||[],x=b.dataset.c;V[k]=a.includes(x)?a.filter(y=>y!==x):[...a,x]}else V[k]=b.dataset.v;
- delete errs[k];const y=scrollY;if(k.trim()==="Fleet Type")build();render();scrollTo(0,y)});
+ delete errs[k];const y=scrollY;build();render();scrollTo(0,y)});
 function check(){errs={};const st=steps[si];if(st.t==="s")qsOf(st.n).forEach(q=>{const v=V[q.question];if(q.required==="Yes"&&(!v||!v.length))errs[q.question]=1});
  else{if(!photos.length)errs.p=1;if(!pos)errs.l=1}
  const n=Object.keys(errs).length;msg=n?(st.t==="p"?"Kam se kam 1 photo aur location chahiye.":n+" zaroori field khali hai."):"";return!n}
@@ -86,7 +85,7 @@ function snap(){const v=$("#v");if(!v.videoWidth||!pos)return;const sc=Math.min(
 async function send(){busy=true;$("#nx").disabled=true;$("#nx").textContent="Bhej rahe hain...";
  try{const r=await fetch(ENDPOINT,{method:"POST",body:JSON.stringify({secret:SECRET,category:cat,values:V,photos:photos.map(p=>({data:p.data,time:p.time,lat:p.lat,lng:p.lng,acc:p.acc}))})}),o=await r.json();
   if(!o.ok)throw new Error(o.error||"Fail");stopCam();$("#nav").classList.add("hide");
-  m.innerHTML=`<div class="card done"><h2>Submit ho gaya</h2><p>${esc(cat)} ki entry save ho gayi.</p><button class="big" onclick="location.reload()">Home</button></div>`;
+  m.innerHTML=`<div class="card done"><h2>Submit ho gaya</h2><p>${esc(cat)} ki entry save ho gayi.${o.mail==="sent"?" Mail bhej di gayi.":o.mail==="error"?" Mail me dikkat aayi, admin ko bata dein.":""}</p><button class="big" onclick="location.reload()">Home</button></div>`;
  }catch(e){msg="Submit nahi hua: "+e.message+". Internet check karke dobara try karein.";$("#nx").disabled=false;render()}busy=false}
 (async()=>{try{const r=await fetch(ENDPOINT+"?secret="+encodeURIComponent(SECRET)),o=await r.json();if(!o.ok)throw new Error(o.error);D=o;render()}
  catch(e){m.innerHTML='<div class="card">App load nahi hui: '+esc(e.message)+"</div>"}})();
